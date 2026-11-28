@@ -1,16 +1,16 @@
 """
-25 · OTE 0.618 от 5m-импульса с конфлюенсом PD-массивов. NQ и ES, 1m (Dukascopy), 2023–2026.
-Запуск:  python models/25-ote-impulse/model.py
+25 · OTE 0.618 from a 5m impulse with PD-array confluence. NQ and ES, 1m (Dukascopy), 2023–2026.
+Run:  python models/25-ote-impulse/model.py
 
-Лонг (шорт зеркально), окно NY AM 9:30–11:00:
-    импульс    лой O → хай X по 5m-свечам за последние 4 часа, X − O ≥ 2·ATR(5m); откат начался, 0.618 ещё не задет
-    вход       лимит на 0.618 = X − 0.618·(X − O)
-    конфлюенс  CE не тронутого FVG / OB / RB на 5m, 15m, 1H или 4H в пределах 0.15·ATR(5m) от уровня (≥ 1 обязательно)
-    фильтр     структурный тренд 4H вверх (закрытие выше последнего фрактального хая)
-    стоп       0.79 − 0.1·ATR(5m)
-    выход      безубыток при +1.5R, далее трейлинг max(с входа) − 2·ATR(5m), тейк 4R, принудительно 15:55
-Исполнение по 1m: стоп и тейк в одной минутке = стоп; безубыток и трейлинг действуют со следующей минутки;
-стоп выше рынка исполняется по закрытию предыдущей минутки.
+Long (short mirrored), NY AM window 9:30–11:00:
+    impulse     low O → high X on 5m bars within the last 4 hours, X − O ≥ 2·ATR(5m); pullback started, 0.618 not yet touched
+    entry       limit at 0.618 = X − 0.618·(X − O)
+    confluence  CE of an untouched FVG / OB / RB on 5m, 15m, 1H or 4H within 0.15·ATR(5m) of the level (≥ 1 required)
+    filter      4H structural uptrend (close above the last fractal swing high)
+    stop        0.79 − 0.1·ATR(5m)
+    exit        break-even at +1.5R, then trail max(since entry) − 2·ATR(5m), target 4R, flat at 15:55
+Fills on 1m: stop and target in the same minute = stop; break-even and trailing apply from the next minute;
+a stop above the market fills at the previous minute's close.
 """
 import sys
 from pathlib import Path
@@ -23,12 +23,12 @@ import pandas as pd  # noqa: E402
 from qm import duka, ote  # noqa: E402
 from qm.stats import report  # noqa: E402
 
-KZ0, KZ1, LOOK = 570, 660, 48          # 9:30–11:00 NY, импульс в последних 48 свечах 5m
+KZ0, KZ1, LOOK = 570, 660, 48          # 9:30–11:00 NY, impulse within the last 48 5m candles
 BE_AT, TRAIL_ATR, TP_R = 1.5, 2.0, 4.0
 
 
 def exit_path(H, L, C, f, end, e, stop, A):
-    """Результат сделки в R: безубыток при +BE_AT R, трейлинг TRAIL_ATR·ATR от максимума, тейк TP_R."""
+    """Trade result in R: break-even at +BE_AT R, trailing TRAIL_ATR·ATR from the high, target TP_R."""
     R = e - stop
     tp, hi, be = e + TP_R * R, e, False
     for k in range(f, end + 1):
@@ -95,7 +95,7 @@ def signals(D, sym, side):
 
 
 def exit_path_fixed(H, L, C, f, end, e, stop, T=2.0):
-    """Контроль: один тейк 2R без сопровождения."""
+    """Control: a single 2R target without trade management."""
     R = e - stop
     for k in range(f, end + 1):
         if L[k] <= stop:
@@ -122,9 +122,9 @@ def trades():
 if __name__ == "__main__":
     T = trades()
     base = T[T.trend4h]
-    report("OTE 0.618 · тренд 4H · БУ 1.5R + трейл 2·ATR + тейк 4R (основная)", base)
-    report("  по инструментам: NQ", base[base.sym == "NQ"])
-    report("  по инструментам: ES", base[base.sym == "ES"])
-    report("  ≥ 2 конфлюенса", base[base.conf >= 2])
-    report("Контроль: тейк 2R без сопровождения", base.assign(r=base.r_2R))
-    report("Контроль: без фильтра 4H", T)
+    report("OTE 0.618 · 4H trend · BE 1.5R + 2·ATR trail + 4R target (main)", base)
+    report("  by instrument: NQ", base[base.sym == "NQ"])
+    report("  by instrument: ES", base[base.sym == "ES"])
+    report("  ≥ 2 confluences", base[base.conf >= 2])
+    report("Control: 2R target without management", base.assign(r=base.r_2R))
+    report("Control: no 4H filter", T)

@@ -1,28 +1,28 @@
 # 41 · VWAP trend pullback
 
-**Рынки:** NQ, ES · 1m (Dukascopy NAS100 / US500) · 2023–2026 · входы 9:45–13:00 NY
+**Markets:** NQ, ES · 1m (Dukascopy NAS100 / US500) · 2023–2026 · entries 9:45–13:00 NY
 
-## Правила (лонг; шорт зеркально)
+## Rules (long; short mirrored)
 | | |
 |---|---|
-| VWAP | от 9:30 NY, полосы ±1σ / ±2σ (σ типичной цены, взвешенная по объёму) |
-| Фон | 4-дневный композитный профиль (4 прошлые основные сессии, VA 70%): открытие выше VAH → только лонги, ниже VAL → только шорты, внутри → нет сделок |
-| Состояние | две 5-минутки подряд закрылись выше +1σ → тренд вверх; две внутри ±1σ → ротация |
-| Сигнал | в тренде минутка уколола +1σ и закрылась выше |
-| Стоп | лой сигнальной минутки − 0.1·ATR(1m), не меньше 0.02% цены |
-| Выход | тейк +2σ, но не ближе 1.5R; по времени 15:00; одна открытая сделка за раз |
+| VWAP | from 9:30 NY, ±1σ / ±2σ bands (volume-weighted σ of the typical price) |
+| Context | 4-day composite profile (4 prior regular sessions, 70% VA): open above the VAH → longs only, below the VAL → shorts only, inside → no trades |
+| State | two consecutive 5m closes above +1σ → uptrend; two inside ±1σ → rotation |
+| Signal | in an uptrend a minute pierces +1σ and closes above it |
+| Stop | signal-minute low − 0.1·ATR(1m), at least 0.02% of price |
+| Exit | target +2σ, but no closer than 1.5R; time exit at 15:00; one open trade at a time |
 
-## Результат · 2025–2026
-| Издержки | Сделок | В неделю | WR | EV | PF | Sharpe | Max DD |
+## Result · 2025–2026
+| Costs | Trades | Per week | WR | EV | PF | Sharpe | Max DD |
 |---|---|---|---|---|---|---|---|
-| до издержек | 560 | 5.7 | 34% | +0.16R | — | — | — |
-| CME futures (0.4 б.п.) | 560 | 5.7 | 34% | **+0.08R** | 1.11 | **0.64** | −34.3R |
-| CFD (1.0 б.п.) | 560 | 5.7 | 34% | −0.05R | 0.94 | −0.39 | −72.9R |
+| before costs | 560 | 5.7 | 34% | +0.16R | — | — | — |
+| CME futures (0.4 bp) | 560 | 5.7 | 34% | **+0.08R** | 1.11 | **0.64** | −34.3R |
+| CFD (1.0 bp) | 560 | 5.7 | 34% | −0.05R | 0.94 | −0.39 | −72.9R |
 
-NQ +0.09R, ES +0.07R (CME). 2023–2024: +0.12R на CME, −0.02R на CFD.
-Медианный стоп ~11 п. NQ, поэтому модель работает только на биржевых издержках.
+NQ +0.09R, ES +0.07R (CME). 2023–2024: +0.12R on CME, −0.02R on CFD.
+The median stop is ~11 NQ points, so the model only works at exchange-level costs.
 
-## Запуск
+## Run
 ```
 python models/41-vwap-trend-pullback/model.py
 ```

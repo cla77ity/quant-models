@@ -1,21 +1,21 @@
 """
-qm.ict — ICT-движок .
+qm.ict — ICT engine.
 
-Что он делает, по шагам, на каждой 5-минутной свече (время Нью-Йорка):
-    1. Когда закрывается 15-минутная свеча — ищет новые зоны:
-         RB  (rejection block) — свеча-экстремум с длинной тенью и повышенным объёмом;
-         OB  (order block)     — последняя встречная свеча перед импульсом, который закрылся за ней;
-         FVG (fair value gap)  — разрыв между свечами 1 и 3 при импульсной средней свече;
-       и свинг-пивоты 5/5 → пулы ликвидности (SH / SL, равные хаи/лои EQH / EQL).
-    2. Пулы ликвидности дня / недели / сессий: PDH/PDL, PWH/PWL, хай-лой Азии, Лондона, NY AM.
-    3. Снятие пулов (sweep): цена прошла за уровень — пул удаляется и попадает в swept (список «снято на этой свече»).
-    4. Зоны: касание края → (для trace) запись сделки; зона удаляется при пробое закрытием, «неудаче» (касание без
-       реакции 1.5×ATR за 60 мин) или истечении срока.
-    5. Ключевые открытия 00:00 / 09:30 / 10:00: «свип + реклейм» — цену выносят за уровень и она возвращается.
-    6. hook(state) — стратегии (qm.setups) читают зоны / пулы / открытия после каждой свечи.
+What it does on every 5-minute candle (New York time):
+    1. When a 15-minute candle closes — looks for new zones:
+         RB  (rejection block) — an extreme candle with a long wick and above-average volume;
+         OB  (order block)     — the last opposite candle before an impulse that closed beyond it;
+         FVG (fair value gap)  — a gap between candles 1 and 3 around an impulsive middle candle;
+       and 5/5 swing pivots → liquidity pools (SH / SL, equal highs/lows EQH / EQL).
+    2. Day / week / session liquidity pools: PDH/PDL, PWH/PWL, Asia, London and NY AM high-low.
+    3. Pool sweeps: price trades through a level — the pool is removed and added to `swept` (swept on this candle).
+    4. Zones: touch of the edge → (for trace) a trade record; a zone is removed on a close-through break, a failure (touch without
+       a 1.5×ATR reaction within 60 min) or expiry.
+    5. Key opens 00:00 / 09:30 / 10:00: "sweep + reclaim" — price is pushed through the level and comes back.
+    6. hook(state) — strategies (qm.setups) read zones / pools / opens after every candle.
 
-proxy=True — данные перпа QQQ/SPY как прокси NQ/ES: свечи вне часов CME (выходные, перерыв 17:00–18:00) пропускаются.
-Статистика вероятностей и «план дня» из терминала здесь не нужны (на сделки не влияют) и не перенесены.
+proxy=True — QQQ/SPY perp data as an NQ/ES proxy: candles outside CME hours (weekends, the 17:00–18:00 break) are skipped.
+Probability statistics and the daily plan of the original indicator do not affect trades and are not ported.
 """
 from datetime import date as _date, timedelta
 
@@ -30,12 +30,12 @@ KO_T = {"00:00": "KO00", "09:30": "KO0930", "10:00": "KO1000"}
 
 
 def sess_of(m):
-    """Сессия по минуте дня (NY): AM 09:30–12:00, PM 13:00–16:00, остальное OTHER."""
+    """Session by minute of day (NY): AM 09:30–12:00, PM 13:00–16:00, otherwise OTHER."""
     return "AM" if 570 <= m < 720 else "PM" if 780 <= m < 960 else "OTHER"
 
 
 def atr14(h, l, c):
-    """ATR по Уайлдеру за 14 свечей (первые 14 — простое среднее). None, пока не набралось 14 свечей."""
+    """Wilder ATR over 14 candles (the first 14 are a simple mean). None until 14 candles are available."""
     n, out, a = len(h), [None] * len(h), 0.0
     for i in range(1, n):
         tr = max(h[i] - l[i], abs(h[i] - c[i - 1]), abs(l[i] - c[i - 1]))
@@ -46,11 +46,11 @@ def atr14(h, l, c):
 
 
 def mean_sd(arr, i, length):
-    """Среднее и стандартное отклонение `length` значений ДО индекса i (не включая i). None, если не хватает."""
+    """Mean and standard deviation of the `length` values BEFORE index i (i excluded). None if there are not enough."""
     if i < length:
         return None
     s = s2 = 0.0
-    for k in range(i - 1, i - length - 1, -1):       # тот же порядок сложения, что в JS
+    for k in range(i - 1, i - length - 1, -1):       # fixed summation order for reproducible floats
         x = float(arr[k])
         s += x
         s2 += x * x
@@ -59,9 +59,9 @@ def mean_sd(arr, i, length):
 
 
 def vol_z(v, length=20):
-    """Z-оценка объёма: насколько объём свечи выше среднего за предыдущие `length` свечей (в сигмах)."""
-    # Суммы считаем напрямую по окну, от свечи i-1 назад (как JS). Накопленная сумма квадратов объёмов за всю историю
-    # дошла бы до 1e15 и теряла точность — а z сравнивается с порогом, ошибка могла бы перевернуть сигнал.
+    """Volume z-score: how far the candle's volume is above the mean of the previous `length` candles (in sigmas)."""
+    # Sums are taken directly over the window, from candle i-1 backwards. A cumulative sum of squared volumes over the whole history
+    # would reach 1e15 and lose precision — and z is compared with a threshold, so the error could flip a signal.
     vl = v.tolist()
     z = np.zeros(len(vl))
     for i in range(length, len(vl)):
@@ -77,9 +77,9 @@ def vol_z(v, length=20):
 
 
 def run(k15, k5, proxy=True, trace=None, hook=None):
-    """Прогон движка. k15 / k5 — dict массивов t, o, h, l, c, v (qm.intraday.klines).
-    trace — список, куда пишутся первые касания зон и реклеймы открытий (для бэктестов модели 02).
-    hook(state) — вызывается после каждой 5m-свечи: state = dict(j, t, min, A, zones, pools, opens, swept)."""
+    """Run the engine. k15 / k5 — dicts of arrays t, o, h, l, c, v (qm.intraday.klines).
+    trace — list that receives first zone touches and open reclaims (for model 02 backtests).
+    hook(state) — called after every 5m candle: state = dict(j, t, min, A, zones, pools, opens, swept)."""
     t15, o, h, l, c, v = k15["t"], k15["o"], k15["h"], k15["l"], k15["c"], k15["v"]
     n15 = len(t15)
     atr = atr14(h, l, c)
@@ -91,7 +91,7 @@ def run(k15, k5, proxy=True, trace=None, hook=None):
     d5, m5, w5 = ny(t5)
 
     def closed(j):
-        """Часы, когда фьючерсы CME не торгуются (перп при этом печатает свечи — их пропускаем)."""
+        """Hours when CME futures do not trade (the perp still prints candles — they are skipped)."""
         if not proxy:
             return False
         dw, mn = w5[j], m5[j]
@@ -102,7 +102,7 @@ def run(k15, k5, proxy=True, trace=None, hook=None):
     tol = lambda: 0.03 * (st["atr"] or 1)
 
     def add_pool(price, kind, tag, start, now):
-        """Новый пул ликвидности. Если рядом (в пределах 0.03 ATR) уже есть такой же — усиливаем его (равные хаи/лои)."""
+        """New liquidity pool. If a matching one exists within 0.03 ATR — strengthen it (equal highs/lows)."""
         if price is None or not np.isfinite(price):
             return
         for p in pools:
@@ -116,7 +116,7 @@ def run(k15, k5, proxy=True, trace=None, hook=None):
                     p["tag"] = tag
                 return
         pools.append(dict(kind=kind, tag=tag, price=price, touches=1, start=start, created=now))
-        if len(pools) > P["maxPools"]:                    # слишком много пулов — выкидываем самый «слабый»
+        if len(pools) > P["maxPools"]:                    # too many pools — drop the weakest
             score = lambda p: p["touches"] * 10 + (now - p["created"]) / HR * 0.5
             wi = 0
             for i, p in enumerate(pools):
@@ -128,7 +128,7 @@ def run(k15, k5, proxy=True, trace=None, hook=None):
         return any(z["kind"] == kind and z["bull"] == bull and abs(z["ce"] - ce) <= tol() * 5 for z in zones)
 
     def detect15(i, now):
-        """Поиск зон на закрытии 15m-свечи i."""
+        """Zone search at the close of 15m candle i."""
         A = atr[i - 1]
         if A is None or i < 22:
             return
@@ -139,26 +139,26 @@ def run(k15, k5, proxy=True, trace=None, hook=None):
         m0, span = min15[i], 15 * MIN
         in_macro = m0 + 15 > 590 and m0 < 610
         swept_near = lambda s: s is not None and t15[i] - span <= s < t15[i] + 2 * span
-        # RB: экстремум последних rbL свечей + длинная тень + объём выше среднего
+        # RB: extreme of the last rbL candles + long wick + above-average volume
         if h[i] >= hi_all and wick_ok(h[i] - body_top) and z15[i] >= P["volZ"] and not dup_zone("RB", False, (h[i] + body_top) / 2):
             zones.append(dict(kind="RB", bull=False, wickExt=h[i], bodyExt=body_top, ce=(h[i] + body_top) / 2, start=t15[i], created=now,
                               maxH=P["rbMaxH"], inMacro=in_macro, swept=swept_near(st["lastBslT"]), vz=z15[i]))
         if l[i] <= lo_all and wick_ok(body_bot - l[i]) and z15[i] >= P["volZ"] and not dup_zone("RB", True, (l[i] + body_bot) / 2):
             zones.append(dict(kind="RB", bull=True, wickExt=l[i], bodyExt=body_bot, ce=(l[i] + body_bot) / 2, start=t15[i], created=now,
                               maxH=P["rbMaxH"], inMacro=in_macro, swept=swept_near(st["lastSslT"]), vz=z15[i]))
-        # OB: встречная свеча, после которой импульс закрылся за её экстремумом
+        # OB: opposite candle followed by an impulse that closed beyond its extreme
         if c[i - 1] < o[i - 1] and c[i] > h[i - 1] and c[i] - l[i - 1] >= P["obDispATR"] * A and z15[i] >= P["obVolZ"] and not dup_zone("OB", True, (h[i - 1] + l[i - 1]) / 2):
             zones.append(dict(kind="OB", bull=True, wickExt=l[i - 1], bodyExt=h[i - 1], ce=(h[i - 1] + l[i - 1]) / 2, start=t15[i - 1], created=now, maxH=P["obMaxH"]))
         if c[i - 1] > o[i - 1] and c[i] < l[i - 1] and h[i - 1] - c[i] >= P["obDispATR"] * A and z15[i] >= P["obVolZ"] and not dup_zone("OB", False, (h[i - 1] + l[i - 1]) / 2):
             zones.append(dict(kind="OB", bull=False, wickExt=h[i - 1], bodyExt=l[i - 1], ce=(h[i - 1] + l[i - 1]) / 2, start=t15[i - 1], created=now, maxH=P["obMaxH"]))
-        # FVG: разрыв между свечами i-2 и i, средняя свеча с объёмом выше среднего
+        # FVG: gap between candles i-2 and i, middle candle with above-average volume
         vb = mean_sd(v, i - 1, P["volBase"])
         vol_ok = vb is not None and v[i - 1] > vb[0]
         if vol_ok and h[i - 2] < l[i] and l[i] - h[i - 2] >= P["fvgMinATR"] * A:
             zones.append(dict(kind="FVG", bull=True, top=l[i], bottom=h[i - 2], ce=(l[i] + h[i - 2]) / 2, start=t15[i - 2], created=now, maxH=P["fvgMaxH"]))
         if vol_ok and l[i - 2] > h[i] and l[i - 2] - h[i] >= P["fvgMinATR"] * A:
             zones.append(dict(kind="FVG", bull=False, top=l[i - 2], bottom=h[i], ce=(l[i - 2] + h[i]) / 2, start=t15[i - 2], created=now, maxH=P["fvgMaxH"]))
-        # свинг-пивот 5/5 (подтверждается через 5 свечей) → пул ликвидности
+        # 5/5 swing pivot (confirmed 5 candles later) → liquidity pool
         p = i - P["piv"]
         if p >= P["piv"]:
             win_h, win_l = np.delete(h[p - P["piv"]:p + P["piv"] + 1], P["piv"]), np.delete(l[p - P["piv"]:p + P["piv"] + 1], P["piv"])
@@ -168,7 +168,7 @@ def run(k15, k5, proxy=True, trace=None, hook=None):
                 st["lastPl"] = t15[p]; add_pool(l[p], "SSL", "SL", t15[p], now)
 
     def day_key(j):
-        """Торговый день CME начинается в 18:00 NY: вечерние свечи относятся к следующей дате."""
+        """The CME trading day starts at 18:00 NY: evening candles belong to the next date."""
         if proxy and m5[j] >= 1080:
             return (_date.fromisoformat(d5[j]) + timedelta(days=1)).isoformat()
         return d5[j]
@@ -184,7 +184,7 @@ def run(k15, k5, proxy=True, trace=None, hook=None):
 
     for j in range(len(t5)):
         t = int(t5[j])
-        while p15 < n15 and t15[p15] + 15 * MIN <= t:          # все 15m-свечи, закрывшиеся к этому моменту
+        while p15 < n15 and t15[p15] + 15 * MIN <= t:          # every 15m candle closed by now
             detect15(p15, int(t15[p15]) + 15 * MIN)
             p15 += 1
         if st["atr"] is None or closed(j):
@@ -192,7 +192,7 @@ def run(k15, k5, proxy=True, trace=None, hook=None):
         A, H5, L5, C5, mn = st["atr"], h5[j], l5[j], c5[j], int(m5[j])
         S, swept_now = sess_of(mn), []
 
-        # ключевые открытия: новый день по Нью-Йорку — сброс
+        # key opens: reset on a new New York day
         if d5[j] != mid_date:
             mid_date = d5[j]
             opens = dict.fromkeys(opens)
@@ -201,7 +201,7 @@ def run(k15, k5, proxy=True, trace=None, hook=None):
         if mn == 570: opens["09:30"] = o5[j]
         if mn == 600: opens["10:00"] = o5[j]
 
-        # пулы дня и недели
+        # day and week pools
         dk = day_key(j)
         if dk != cur_day:
             if cur_day is not None and dH is not None:
@@ -213,7 +213,7 @@ def run(k15, k5, proxy=True, trace=None, hook=None):
                     add_pool(wH, "BSL", "PWH", t, t); add_pool(wL, "SSL", "PWL", t, t)
                 cur_week, wH, wL = wk, H5, L5
         dH, dL, wH, wL = max(dH, H5), min(dL, L5), max(wH, H5), min(wL, L5)
-        # пулы сессий: при выходе из сессии её хай и лой становятся уровнями ликвидности
+        # session pools: when a session ends its high and low become liquidity levels
         for name, s in sess.items():
             ins = s["a"] <= mn < s["b"]
             if ins and not s["inside"]:
@@ -225,7 +225,7 @@ def run(k15, k5, proxy=True, trace=None, hook=None):
                 add_pool(s["lo"], "SSL", "LDN L" if name == "LDN" else name + " L", t, t)
             s["inside"] = ins
 
-        # снятие пулов: цена прошла за уровень (или пул устарел — 72 часа)
+        # pool sweeps: price trades through the level (or the pool expires after 72 hours)
         for i in range(len(pools) - 1, -1, -1):
             p = pools[i]
             swept = H5 > p["price"] if p["kind"] == "BSL" else L5 < p["price"]
@@ -235,7 +235,7 @@ def run(k15, k5, proxy=True, trace=None, hook=None):
             if swept or t - p["created"] > P["poolMaxH"] * HR:
                 pools.pop(i)
 
-        # зоны: касание, реакция, пробой / неудача / истечение
+        # zones: touch, reaction, break / failure / expiry
         for i in range(len(zones) - 1, -1, -1):
             z = zones[i]
             if t < z["created"]:
@@ -257,7 +257,7 @@ def run(k15, k5, proxy=True, trace=None, hook=None):
             if invalid or failed or expired:
                 zones.pop(i)
 
-        # ключевые открытия: свип через уровень в одну сторону, затем реклейм обратно
+        # key opens: sweep through the level one way, then reclaim
         for name, px in opens.items():
             if px is None:
                 continue
@@ -279,7 +279,7 @@ def run(k15, k5, proxy=True, trace=None, hook=None):
                     else:
                         s["armed"], s["dir"], s["ext"] = True, "down", L5
                 s["side"] = cur
-                if fire and trace is not None:      # вход на закрытии свечи-реклейма, стоп 0.5 ATR за уровнем
+                if fire and trace is not None:      # entry at the reclaim candle close, stop 0.5 ATR beyond the level
                     trace.append(dict(kind=KO_T[name], bull=fire == "LONG", t=t, j=j, entry=C5, stop=px - 0.5 * A if fire == "LONG" else px + 0.5 * A,
                                       level=px, ext=s["ext"], atr=A, sess=S, min=mn, atClose=True))
             elif s["armed"]:

@@ -1,22 +1,22 @@
 # 10 · Risk parity + SMA200
 
-**Рынки:** 21 рынок (7 индексов, облигации США, золото, серебро, нефть, 9 валют) · 1D · 2007–2026
+**Markets:** 21 markets (7 indices, US Treasuries, gold, silver, oil, 9 currencies) · 1D · 2007–2026
 
-## Правила
-Лонг всех не-валютных рынков, вес ∝ 1 / волатильность (равный вклад в риск); рынок ниже SMA200 выключается.
-Таргет волатильности портфеля 10% в год, ребаланс раз в неделю. CFD = ставка + наценка брокера + спред.
+## Rules
+Long every non-FX market, weight ∝ 1 / volatility (equal risk contribution); a market below its SMA200 is switched off.
+Portfolio volatility target 10% a year, weekly rebalance. CFD = funding rate + broker markup + spread.
 
-## Результат · 2025–2026
-| Стратегия | Sharpe | WR (мес.) | EV (мес.) | Max DD | Фьючерсы | CFD |
+## Result · 2025–2026
+| Strategy | Sharpe | WR (monthly) | EV (monthly) | Max DD | Futures | CFD |
 |---|---|---|---|---|---|---|
-| risk parity + SMA200 | 0.61 | 70% | +0.54% | −10.3% | +6.1%/год · Sharpe 0.61 | +3.5%/год · Sharpe 0.38 |
-| risk parity | 0.72 | 65% | +0.69% | −10.7% | +7.9%/год · Sharpe 0.72 | +5.0%/год · Sharpe 0.48 |
-| 60/40 (US500 + US 10Y) | 0.51 | 65% | +0.44% | −11.1% | +5.0%/год · Sharpe 0.51 | +2.4%/год · Sharpe 0.28 |
-| US500, купить и держать | 0.55 | 48% | +0.75% | −19.2% | +8.4%/год · Sharpe 0.55 | +5.7%/год · Sharpe 0.40 |
+| risk parity + SMA200 | 0.61 | 70% | +0.54% | −10.3% | +6.1%/yr · Sharpe 0.61 | +3.5%/yr · Sharpe 0.38 |
+| risk parity | 0.72 | 65% | +0.69% | −10.7% | +7.9%/yr · Sharpe 0.72 | +5.0%/yr · Sharpe 0.48 |
+| 60/40 (US500 + US 10Y) | 0.51 | 65% | +0.44% | −11.1% | +5.0%/yr · Sharpe 0.51 | +2.4%/yr · Sharpe 0.28 |
+| US500, buy and hold | 0.55 | 48% | +0.75% | −19.2% | +8.4%/yr · Sharpe 0.55 | +5.7%/yr · Sharpe 0.40 |
 
-На 2007–2026 SMA200 даёт главное: просадка −23% против −35% у чистого risk parity и −59% у US500.
+Over 2007–2026 the SMA200 filter does the main job: drawdown −23% vs −35% for plain risk parity and −59% for US500.
 
-## Запуск
+## Run
 ```
 python models/10-cfd-risk-parity/model.py
 ```

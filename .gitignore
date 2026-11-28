@@ -1,4 +1,10 @@
 data-cache/
 __pycache__/
 *.pyc
+*.js
+*.mq5
+*.ex5
+*.cmd
+*.log
 models/*/results/
+models/*/results*.txt

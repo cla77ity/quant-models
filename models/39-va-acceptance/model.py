@@ -1,15 +1,15 @@
 """
-39 · Принятие за вчерашней зоной стоимости (value area acceptance). NQ, 1m (Dukascopy), 2023–2026.
-Запуск:  python models/39-va-acceptance/model.py
+39 · Value area acceptance above / below the prior session's value area. NQ, 1m (Dukascopy), 2023–2026.
+Run:  python models/39-va-acceptance/model.py
 
-Профиль вчерашней основной сессии 9:30–16:00 NY (шаг 5 пунктов, VA = 70% объёма) → VAH / VAL.
-Лонг (шорт зеркально у VAL), входы 9:35–11:00:
-    сигнал   две 5-минутки подряд закрылись выше VAH (проверка на закрытии каждой 5m)
-    фильтр   дельта сигнальной минутки в сторону сделки (прокси: объём × (2·(c − l)/(h − l) − 1))
-    вход     по закрытию сигнальной минутки
-    стоп     лой последних 10 минут − 0.1·ATR(1m), не меньше 0.02% цены
-    выход    тейк 2R или по времени 11:30; одна сделка на сторону в день
-Стоп и тейк в одной минутке = стоп. На ES та же логика в 2025–26 отрицательна, поэтому модель — только для NQ.
+Prior regular-session profile 9:30–16:00 NY (5-point bins, VA = 70% of volume) → VAH / VAL.
+Long (short mirrored at the VAL), entries 9:35–11:00:
+    signal   two consecutive 5m closes above the VAH (checked at each 5m close)
+    filter   delta of the signal minute in the trade direction (proxy: volume × (2·(c − l)/(h − l) − 1))
+    entry    at the signal minute close
+    stop     low of the last 10 minutes − 0.1·ATR(1m), at least 0.02% of price
+    exit     2R target or time exit at 11:30; one trade per side per day
+Stop and target in the same minute = stop. On ES the same logic is negative in 2025–26, so the model is NQ-only.
 """
 import sys
 from pathlib import Path
@@ -82,6 +82,6 @@ def trades(sym="NQ"):
 
 if __name__ == "__main__":
     T = trades("NQ")
-    report("Принятие за вчерашней VA · NQ · дельта по сделке · 2R", T)
-    report("  только лонги", T[T.side > 0])
-    report("  только шорты", T[T.side < 0])
+    report("Value area acceptance · NQ · delta with the trade · 2R", T)
+    report("  longs only", T[T.side > 0])
+    report("  shorts only", T[T.side < 0])

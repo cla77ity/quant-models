@@ -1,17 +1,17 @@
 """
-41 · Откат к VWAP +1σ в тренде по стороне 4-дневной зоны стоимости. NQ и ES, 1m (Dukascopy), 2023–2026.
-Запуск:  python models/41-vwap-trend-pullback/model.py
+41 · Pullback to VWAP +1σ in a trend, on the side of the 4-day value area. NQ and ES, 1m (Dukascopy), 2023–2026.
+Run:  python models/41-vwap-trend-pullback/model.py
 
-Контекст:
-    VWAP сессии от 9:30 NY, полосы ±1σ и ±2σ (стандартное отклонение типичной цены, взвешенное по объёму);
-    4-дневный композит — профиль 4 прошлых основных сессий вместе (шаг 5 п. NQ / 1 п. ES, VA 70%);
-    фон: открытие выше 4d VAH → только лонги, ниже 4d VAL → только шорты, внутри → сделок нет;
-    состояние VWAP: две 5-минутки подряд закрылись выше +1σ → тренд вверх (две внутри ±1σ → ротация).
-Лонг (шорт зеркально), входы 9:45–13:00:
-    сигнал   в тренде вверх минутка уколола +1σ и закрылась выше
-    стоп     лой сигнальной минутки − 0.1·ATR(1m), не меньше 0.02% цены
-    тейк     +2σ, но не ближе 1.5R; выход по времени 15:00; одна открытая сделка за раз
-Стоп и тейк в одной минутке = стоп.
+Context:
+    session VWAP from 9:30 NY, ±1σ and ±2σ bands (volume-weighted standard deviation of the typical price);
+    4-day composite — profile of the 4 prior regular sessions combined (5-pt bins NQ / 1-pt ES, VA 70%);
+    context: open above the 4d VAH → longs only, below the 4d VAL → shorts only, inside → no trades;
+    VWAP state: two consecutive 5m closes above +1σ → uptrend (two inside ±1σ → rotation).
+Long (short mirrored), entries 9:45–13:00:
+    signal   in an uptrend a minute pierces +1σ and closes above it
+    stop     signal-minute low − 0.1·ATR(1m), at least 0.02% of price
+    target   +2σ, but no closer than 1.5R; time exit at 15:00; one open trade at a time
+Stop and target in the same minute = stop.
 """
 import sys
 from pathlib import Path
@@ -94,6 +94,6 @@ def trades(sym):
 
 if __name__ == "__main__":
     T = pd.concat([trades(s) for s in ("NQ", "ES")]).sort_values("t")
-    report("Откат к VWAP ±1σ в тренде · по фону 4d · NQ + ES", T)
+    report("VWAP ±1σ trend pullback · 4d context · NQ + ES", T)
     report("  NQ", T[T.sym == "NQ"])
     report("  ES", T[T.sym == "ES"])

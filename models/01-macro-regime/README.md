@@ -1,22 +1,22 @@
 # 01 · Macro regime filter
 
-**Рынки:** Nasdaq-100, S&P 500 · 1D · 2008–2026
+**Markets:** Nasdaq-100, S&P 500 · 1D · 2008–2026
 
-## Правила
-10 макро-факторов с задержкой публикации: чистая ликвидность ФРС, 10Y, доллар, VIX, 2Y против ставки ФРС, реальная доходность,
-тренд инфляции, кредитный спред, структура VIX, NFCI. Каждый даёт −1 / 0 / +1, счёт = сумма.
-Позиция: лонг, если цена выше SMA50 **и** счёт ≥ 0, иначе вне рынка. Правила заданы на 2008–2016.
+## Rules
+10 macro factors, each used only after its publication lag: Fed net liquidity, 10Y yield, dollar, VIX, 2Y vs the Fed funds rate, real yield,
+inflation trend, credit spread, VIX term structure, NFCI. Each scores −1 / 0 / +1; the score is the sum.
+Position: long when price is above its SMA50 **and** the score is ≥ 0, otherwise flat. Rules set on 2008–2016.
 
-## Результат · 2025–2026 (Nasdaq-100)
-| Стратегия | Sharpe | WR (мес.) | EV (мес.) | Max DD | Фьючерсы | CFD (2.5%/год) |
+## Result · 2025–2026 (Nasdaq-100)
+| Strategy | Sharpe | WR (monthly) | EV (monthly) | Max DD | Futures | CFD (2.5%/yr) |
 |---|---|---|---|---|---|---|
-| тренд + макро-фильтр | 0.11 | 35% | +0.13% | −21.1% | +0.6%/год · Sharpe 0.11 | −0.7%/год · Sharpe 0.00 |
-| тренд (цена > SMA50) | 0.80 | 35% | +0.93% | −14.0% | +10.6%/год · Sharpe 0.80 | +8.8%/год · Sharpe 0.68 |
-| купить и держать | 0.65 | 57% | +1.21% | −22.9% | +13.5%/год · Sharpe 0.65 | +10.7%/год · Sharpe 0.55 |
+| trend + macro filter | 0.11 | 35% | +0.13% | −21.1% | +0.6%/yr · Sharpe 0.11 | −0.7%/yr · Sharpe 0.00 |
+| trend (price > SMA50) | 0.80 | 35% | +0.93% | −14.0% | +10.6%/yr · Sharpe 0.80 | +8.8%/yr · Sharpe 0.68 |
+| buy and hold | 0.65 | 57% | +1.21% | −22.9% | +13.5%/yr · Sharpe 0.65 | +10.7%/yr · Sharpe 0.55 |
 
-2025–2026 — худший отрезок фильтра; 2017–2026: тренд + макро Sharpe 0.99 против 0.85 у купить-и-держать, просадка −21.1% против −35.6%.
+2025–2026 is the filter's weakest stretch; 2017–2026: trend + macro Sharpe 0.99 vs 0.85 for buy and hold, drawdown −21.1% vs −35.6%.
 
-## Запуск
+## Run
 ```
 python models/01-macro-regime/model.py
 ```

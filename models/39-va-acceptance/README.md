@@ -1,27 +1,27 @@
 # 39 · Value area acceptance
 
-**Рынок:** NQ · 1m (Dukascopy NAS100) · 2023–2026 · входы 9:35–11:00 NY
+**Market:** NQ · 1m (Dukascopy NAS100) · 2023–2026 · entries 9:35–11:00 NY
 
-## Правила (лонг; шорт зеркально у VAL)
+## Rules (long; short mirrored at the VAL)
 | | |
 |---|---|
-| Уровни | профиль вчерашней основной сессии 9:30–16:00, шаг 5 п., value area 70% → VAH / VAL |
-| Сигнал | две 5-минутки подряд закрылись выше VAH |
-| Фильтр | дельта сигнальной минутки в сторону сделки (прокси: объём × (2·(c − l)/(h − l) − 1)) |
-| Стоп | лой последних 10 минут − 0.1·ATR(1m), не меньше 0.02% цены |
-| Выход | тейк 2R или по времени 11:30; одна сделка на сторону в день |
+| Levels | prior regular-session profile 9:30–16:00, 5-point bins, 70% value area → VAH / VAL |
+| Signal | two consecutive 5m closes above the VAH |
+| Filter | delta of the signal minute in the trade direction (proxy: volume × (2·(c − l)/(h − l) − 1)) |
+| Stop | low of the last 10 minutes − 0.1·ATR(1m), at least 0.02% of price |
+| Exit | 2R target or time exit at 11:30; one trade per side per day |
 
-## Результат · 2025–2026
-| Издержки | Сделок | В неделю | WR | EV | PF | Sharpe | Max DD |
+## Result · 2025–2026
+| Costs | Trades | Per week | WR | EV | PF | Sharpe | Max DD |
 |---|---|---|---|---|---|---|---|
-| до издержек | 208 | 2.1 | 46% | +0.18R | — | — | — |
-| CME futures (0.4 б.п.) | 208 | 2.1 | 46% | **+0.17R** | 1.32 | **1.32** | −13.2R |
-| CFD (1.0 б.п.) | 208 | 2.1 | 46% | +0.14R | 1.26 | 1.09 | −14.2R |
+| before costs | 208 | 2.1 | 46% | +0.18R | — | — | — |
+| CME futures (0.4 bp) | 208 | 2.1 | 46% | **+0.17R** | 1.32 | **1.32** | −13.2R |
+| CFD (1.0 bp) | 208 | 2.1 | 46% | +0.14R | 1.26 | 1.09 | −14.2R |
 
-Лонги +0.10R (109), шорты +0.24R (99). 2023–2024 — те же +0.17R на сделку (CME, 190 сделок).
-На ES правило в 2025–2026 отрицательно, поэтому модель только для NQ. Дельта — прокси по минутным свечам, а не лента CME.
+Longs +0.10R (109), shorts +0.24R (99). 2023–2024: the same +0.17R per trade (CME, 190 trades).
+On ES the same rule is negative in 2025–2026, so the model is NQ-only. Delta is a proxy from 1m bars, not the CME tape.
 
-## Запуск
+## Run
 ```
 python models/39-va-acceptance/model.py
 ```

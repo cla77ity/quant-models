@@ -1,13 +1,13 @@
 """
-qm.intraday — внутридневные данные и общие инструменты для моделей на 5-минутках.
+qm.intraday — intraday data and shared tools for 5-minute models.
 
-    klines("QQQ", "5m")            → свечи перпетуала Binance (QQQ/SPY = прокси NQ/ES) — numpy-массивы t, o, h, l, c, v
-    yahoo_intraday("QQQ", "1h")    → часовые свечи Yahoo за ~2 года
-    ny(t_ms)                       → дата и минута дня по Нью-Йорку (сессии, 9:30, 16:55 — всё в NY-времени)
-    trade_stats(results_in_R)      → сводка сделок: win-rate, средний R, t, просадка в R, половины периода
-    Lcg                            → тот же генератор случайных чисел, что в JS-версии (для одинаковых результатов)
+    klines("QQQ", "5m")            → Binance perpetual candles (QQQ/SPY = NQ/ES proxy) — numpy arrays t, o, h, l, c, v
+    yahoo_intraday("QQQ", "1h")    → Yahoo hourly candles for ~2 years
+    ny(t_ms)                       → New York date and minute of day (sessions, 9:30, 16:55 — all in NY time)
+    trade_stats(results_in_R)      → trade summary: win rate, mean R, t, drawdown in R, period halves
+    Lcg                            → deterministic random generator for reproducible random-entry tests
 
-Кэш — data-cache/.
+Cache — data-cache/.
 """
 import json
 import time
@@ -18,7 +18,7 @@ import pandas as pd
 
 from .data import CACHE, MAX_AGE, _get
 
-INTRADAY_MAX_AGE = min(MAX_AGE, 12 * 3600) if MAX_AGE < 10**8 else MAX_AGE   # как в JS: свечи свежие 12 часов
+INTRADAY_MAX_AGE = min(MAX_AGE, 12 * 3600) if MAX_AGE < 10**8 else MAX_AGE   # intraday candles stay fresh for 12 hours
 
 
 def _fresh(path):
@@ -26,8 +26,8 @@ def _fresh(path):
 
 
 def klines(sym, tf):
-    """Вся история свечей перпетуала SYMUSDT с Binance (с конца в начало по 1500 штук), кэш на 12 часов.
-    Возвращает dict массивов: t (мс, открытие свечи), o, h, l, c, v."""
+    """Full candle history of the SYMUSDT perpetual from Binance (backwards in pages of 1500), cached for 12 hours.
+    Returns a dict of arrays: t (ms, candle open), o, h, l, c, v."""
     path = CACHE / f"{sym}_{tf}.json"
     if not _fresh(path):
         out, end = [], None
@@ -43,7 +43,7 @@ def klines(sym, tf):
                 if len(k) < 1500:
                     break
         except OSError as e:
-            print(f"  (сеть: {e.__class__.__name__})")
+            print(f"  (network: {e.__class__.__name__})")
         if out:
             path.write_text(json.dumps(out))
     raw = json.loads(path.read_text()) if path.exists() else []
@@ -52,7 +52,7 @@ def klines(sym, tf):
 
 
 def yahoo_intraday(sym, interval="1h", rng="730d"):
-    """Внутридневные свечи Yahoo (часовые — до 2 лет). Возвращает список [t_ms, o, h, l, c]."""
+    """Yahoo intraday candles (hourly — up to 2 years). Returns a list [t_ms, o, h, l, c]."""
     path = CACHE / f"Y_{''.join(ch for ch in sym if ch.isupper())}_{interval}.json"
     if not _fresh(path):
         try:
@@ -65,20 +65,20 @@ def yahoo_intraday(sym, interval="1h", rng="730d"):
         except OSError as e:
             if not path.exists():
                 raise
-            print(f"  (нет сети для {path.name}: {e.__class__.__name__} — беру кэш)")
+            print(f"  (no network for {path.name}: {e.__class__.__name__} — using cache)")
     return json.loads(path.read_text())
 
 
 def ny(t_ms):
-    """Нью-йоркское время для массива меток (мс): даты 'YYYY-MM-DD', минута дня (0…1439), день недели (0 = пн)."""
+    """New York time for an array of timestamps (ms): dates 'YYYY-MM-DD', minute of day (0…1439), weekday (0 = Mon)."""
     ts = pd.to_datetime(pd.Series(np.asarray(t_ms, dtype=np.int64)), unit="ms", utc=True).dt.tz_convert("America/New_York")
     return ts.dt.strftime("%Y-%m-%d").to_numpy(), (ts.dt.hour * 60 + ts.dt.minute).to_numpy(), ts.dt.dayofweek.to_numpy()
 
 
 class Lcg:
-    """Простой генератор псевдослучайных чисел (тот же, что в JS-версии), чтобы «случайные» тесты совпадали до знака."""
-    # Считаем в float, а не в целых: JS хранит числа как double, и seed × 1103515245 там теряет точность.
-    # Python с целыми был бы «правильнее», но давал бы другую последовательность — и другие цифры, чем у JS.
+    """Simple linear congruential generator, so that random-entry tests are reproducible to the last digit."""
+    # Computed in float rather than integers: seed × 1103515245 deliberately loses precision as a double,
+    # which keeps the sequence identical to the original implementation.
     def __init__(self, seed):
         self.s = float(seed)
 
@@ -88,7 +88,7 @@ class Lcg:
 
 
 def trade_stats(r, min_n=10):
-    """Сводка по результатам сделок (в R или в долях): n, % прибыльных, среднее, t, сумма, просадка суммы, половины."""
+    """Summary of trade results (in R or fractions): n, % winners, mean, t, total, drawdown of the total, halves."""
     r = np.asarray(r, dtype=float)
     n = len(r)
     if n < min_n:

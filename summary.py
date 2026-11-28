@@ -1,9 +1,9 @@
 """
-Сводная таблица всех моделей в одном формате: python summary.py [--from 2025-01-01]
+Summary of all published models in one format: python summary.py [--from 2025-01-01]
 
-Внутридневные модели: WR, EV (R на сделку), PF и Sharpe по дневному P&L в R; издержки CME 0.4 б.п. и CFD 1.0 б.п. за круг.
-Дневные портфели: Sharpe, CAGR, просадка, доля прибыльных месяцев и средний месяц; фьючерсы против CFD
-(CFD = те же позиции + годовая плата брокеру за удержание).
+Intraday models: WR, EV (R per trade), PF and Sharpe of daily P&L in R; costs CME 0.4 bp and CFD 1.0 bp round trip.
+Daily portfolios: Sharpe, CAGR, drawdown, share of positive months and mean month; futures vs CFD
+(CFD = the same positions + an annual broker holding fee).
 """
 import argparse
 import importlib.util
@@ -30,8 +30,8 @@ def intraday(start):
     rows = [("25", "OTE 0.618 impulse + PD-array confluence", "NQ, ES · 1m", T25[T25.trend4h]),
             ("39", "Value area acceptance", "NQ · 1m", m39.trades("NQ")),
             ("41", "VWAP trend pullback", "NQ, ES · 1m", pd.concat([m41.trades(s) for s in ("NQ", "ES")]))]
-    print(f"\nВнутри дня, с {start}:")
-    print("| # | Модель | Рынок | Сделок | В неделю | WR | PF | Sharpe | EV до издержек | EV после: CME | EV после: CFD |")
+    print(f"\nIntraday, from {start}:")
+    print("| # | Model | Market | Trades | Per week | WR | PF | Sharpe | EV before costs | EV after: CME | EV after: CFD |")
     print("|---|---|---|---|---|---|---|---|---|---|---|")
     for k, name, mk, T in rows:
         g, a, b = stats(T, 0.0, start), stats(T, COSTS["CME"], start), stats(T, COSTS["CFD"], start)
@@ -47,7 +47,7 @@ def portfolios(start):
     S, ext = m01.macro_series()
     days, close, F, strats = m01.strategies("^NDX", S, ext)
     a = next(i for i, d in enumerate(days) if d >= "2008-01-02")
-    fn = strats["Тренд + макро-фильтр (счёт ≥ 0)"]
+    fn = strats["Trend + macro filter (score ≥ 0)"]
     d01 = days[a + 1:]
     out.append(("01", "Macro regime filter (trend + macro)", "Nasdaq-100 · 1D",
                 daily_stats(m01.daily_returns(close, fn, a, len(days)), d01, start),
@@ -65,12 +65,12 @@ def portfolios(start):
     out.append(("11", "Model E: risk parity + SMA200", "7 indices + gold, silver · 1D",
                 daily_stats(backtest(D11, **m11.RULES, markup=0)["ret"], D11["dates"], start),
                 daily_stats(backtest(D11, **m11.RULES)["ret"], D11["dates"], start)))
-    print(f"\nДневные портфели, с {start}:")
-    print("| # | Модель | Рынок | Sharpe | WR (мес.) | EV (мес.) | Max DD | После издержек: фьючерсы | CFD |")
+    print(f"\nDaily portfolios, from {start}:")
+    print("| # | Model | Market | Sharpe | WR (monthly) | EV (monthly) | Max DD | After costs: futures | CFD |")
     print("|---|---|---|---|---|---|---|---|---|")
     for k, name, mk, f, c in out:
         print(f"| {k} | {name} | {mk} | {f['sharpe']:.2f} | {f['wr']:.0%} | {f['ev']:+.2%} | {f['max_dd']:.1%} "
-              f"| {f['cagr']:+.1%}/год · Sharpe {f['sharpe']:.2f} | {c['cagr']:+.1%}/год · Sharpe {c['sharpe']:.2f} |")
+              f"| {f['cagr']:+.1%}/yr · Sharpe {f['sharpe']:.2f} | {c['cagr']:+.1%}/yr · Sharpe {c['sharpe']:.2f} |")
 
 
 if __name__ == "__main__":

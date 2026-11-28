@@ -1,13 +1,13 @@
 """
-qm.duka — минутки индексов США с Dukascopy (USATECH = NAS100 ≈ NQ, USA500 = US500 ≈ ES) и настоящих фьючерсов
-NQ=F / ES=F с Yahoo (только последние ~30 дней — для сверки).
+qm.duka — US index 1m bars from Dukascopy (USATECH = NAS100 ≈ NQ, USA500 = US500 ≈ ES) and real
+NQ=F / ES=F futures from Yahoo (last ~30 days only — for cross-checks).
 
-Dukascopy отдаёт по одному файлу на день: BID_candles_min_1.bi5 (LZMA), записи по 24 байта, big-endian:
-    секунды от начала дня UTC (int32), open, close, low, high (int32, цена × 1000), объём (float32).
-Месяц в URL — с нуля (январь = 00). Кэш: data-cache/DK_<sym>_1m.npz, дозагружаются только новые дни.
-Это CFD на кэш-индекс: внутри дня ходит как фьючерс (без базиса), объём условный.
+Dukascopy serves one file per day: BID_candles_min_1.bi5 (LZMA), 24-byte big-endian records:
+    seconds from the start of the UTC day (int32), open, close, low, high (int32, price × 1000), volume (float32).
+The month in the URL is zero-based (January = 00). Cache: data-cache/DK_<sym>_1m.npz, only new days are downloaded.
+This is a cash-index CFD: intraday it moves like the future (no basis), volume is synthetic.
 
-Возвращает тот же dict, что qm.scalp.load: sym, t (мс), o, h, l, c, v, date, min (NY), atr.
+Returns the same dict as qm.scalp.load: sym, t (ms), o, h, l, c, v, date, min (NY), atr.
 """
 import datetime as dt
 import json
@@ -48,12 +48,12 @@ def _day(inst, day):
     base = int(dt.datetime(day.year, day.month, day.day, tzinfo=dt.timezone.utc).timestamp()) * 1000
     rows = [struct.unpack(">5if", b[i:i + 24]) for i in range(0, len(b) - 23, 24)]
     a = np.array([[base + r[0] * 1000, r[1] / 1000, r[4] / 1000, r[3] / 1000, r[2] / 1000, r[5]] for r in rows])  # t o h l c v
-    live = ~((a[:, 5] == 0) & (a[:, 2] == a[:, 3]))                    # плоские минутки без сделок (рынок закрыт) — мимо
+    live = ~((a[:, 5] == 0) & (a[:, 2] == a[:, 3]))                    # flat minutes without trades (market closed) — skip
     return a[live]
 
 
 def dukascopy(sym, start="2023-01-01", end=None):
-    """Минутки NQ/ES-прокси с Dukascopy: t o h l c v (массив N×6), кэш с дозагрузкой."""
+    """NQ/ES proxy 1m bars from Dukascopy: t o h l c v (N×6 array), cache with incremental download."""
     inst = DK[sym]
     path = CACHE / f"DK_{sym}_1m.npz"
     have = np.load(path)["a"] if path.exists() else np.zeros((0, 6))
@@ -65,9 +65,9 @@ def dukascopy(sym, start="2023-01-01", end=None):
         days = [d for d in (d0 + dt.timedelta(n) for n in range((d1 - d0).days + 1)) if d < first or d > last]
     else:
         days = [d0 + dt.timedelta(n) for n in range((d1 - d0).days + 1)]
-    days = [d for d in days if d.weekday() != 5]                       # суббота — рынок закрыт
+    days = [d for d in days if d.weekday() != 5]                       # Saturday — market closed
     if days:
-        print(f"  Dukascopy {sym}: качаю {len(days)} дней…", flush=True)
+        print(f"  Dukascopy {sym}: downloading {len(days)} days…", flush=True)
         with ThreadPoolExecutor(8) as ex:
             parts = list(ex.map(lambda d: _day(inst, d), days))
         new = [p for p in parts if p is not None and len(p)]
@@ -81,7 +81,7 @@ def dukascopy(sym, start="2023-01-01", end=None):
 
 
 def yahoo_1m(sym):
-    """Настоящие фьючерсы NQ=F / ES=F, минутки за последние ~29 дней (лимит Yahoo: окно ≤ 8 дней)."""
+    """Real NQ=F / ES=F futures, 1m bars for the last ~29 days (Yahoo limit: window ≤ 8 days)."""
     path = CACHE / f"Y_{sym}F_1m.json"
     old = {r[0]: r for r in json.loads(path.read_text())} if path.exists() else {}
     now = int(time.time())
@@ -106,12 +106,12 @@ def yahoo_1m(sym):
 
 
 def as_D(sym, a):
-    """Массив N×6 → dict как у qm.scalp.load."""
+    """N×6 array → dict as in qm.scalp.load."""
     d, m, _ = ny(a[:, 0].astype(np.int64))
     atr = np.array([np.nan if x is None else x for x in atr14(a[:, 2], a[:, 3], a[:, 4])])
     return dict(sym=sym, t=a[:, 0].astype(np.int64), o=a[:, 1], h=a[:, 2], l=a[:, 3], c=a[:, 4], v=a[:, 5], date=d, min=m, atr=atr)
 
 
 def load(sym, start="2023-01-01", source="duka"):
-    """sym = 'NQ' или 'ES'. source='duka' — Dukascopy CFD (годы истории), 'yahoo' — фьючерс за ~30 дней."""
+    """sym = 'NQ' or 'ES'. source='duka' — Dukascopy CFD (years of history), 'yahoo' — futures for ~30 days."""
     return as_D(sym, dukascopy(sym, start) if source == "duka" else yahoo_1m(sym))

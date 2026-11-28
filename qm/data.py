@@ -1,11 +1,11 @@
 """
-qm.data — загрузка данных с кэшем.
+qm.data — data loaders with a cache.
 
-    yahoo_daily("SPY", adj=True)  → pandas Series цен закрытия по датам (adj=True — с учётом дивидендов)
-    fred("IR3TIB01USM156N")       → Series месячной ставки в процентах
-    rate_on(series, "2026-11-10") → ставка, известная на эту дату (с задержкой публикации 2 месяца)
+    yahoo_daily("SPY", adj=True)  → pandas Series of closes by date (adj=True — dividend-adjusted)
+    fred("IR3TIB01USM156N")       → Series of a monthly rate in percent
+    rate_on(series, "2026-11-10") → the rate known on that date (2-month publication lag)
 
-Кэш — папка data-cache/ в корне репозитория (файлы D_*.json, F_*.csv).
+Cache — data-cache/ in the repository root (files D_*.json, F_*.csv).
 """
 import json
 import os
@@ -19,7 +19,7 @@ import pandas as pd
 
 CACHE = Path(__file__).resolve().parent.parent / "data-cache"
 CACHE.mkdir(exist_ok=True)
-MAX_AGE = float(os.environ.get("QM_CACHE_HOURS", 24)) * 3600   # QM_CACHE_HOURS=100000 — работать только по кэшу
+MAX_AGE = float(os.environ.get("QM_CACHE_HOURS", 24)) * 3600   # QM_CACHE_HOURS=100000 — cache only
 
 
 def _fresh(path):
@@ -27,52 +27,52 @@ def _fresh(path):
 
 
 def _curl(url):
-    """Скачать через системный curl (есть в Windows 10+). FRED не отвечает на запросы из Python urllib,
-    но спокойно отдаёт данные curl'у — поэтому для него идём сразу сюда."""
+    """Download with the system curl (bundled with Windows 10+). FRED often stalls Python urllib requests
+    but serves curl normally."""
     exe = shutil.which("curl") or r"C:\Windows\System32\curl.exe"
     res = subprocess.run([exe, "-s", "-f", "-m", "60", "-A", "Mozilla/5.0", url], capture_output=True, timeout=90)
     if res.returncode != 0:
-        raise OSError(f"curl код {res.returncode}")
+        raise OSError(f"curl exit code {res.returncode}")
     return res.stdout.decode("utf-8")
 
 
 def _node(url):
-    """Скачать через Node.js fetch. FRED отвечает Node, но часто «подвешивает» Python urllib и curl
-    (фильтр по отпечатку соединения), поэтому для FRED сначала пробуем Node, если он установлен."""
+    """Download with Node.js fetch. FRED answers Node but often stalls Python urllib and curl
+    (connection fingerprint filtering), so Node is tried first for FRED when it is installed."""
     exe = shutil.which("node")
     if not exe:
-        raise OSError("node не установлен")
+        raise OSError("node is not installed")
     js = ("fetch(process.argv[1],{headers:{'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36'}})"
           ".then(r=>{if(!r.ok)process.exit(2);return r.text()}).then(t=>process.stdout.write(t)).catch(()=>process.exit(3))")
     res = subprocess.run([exe, "-e", js, url], capture_output=True, timeout=90)
     if res.returncode != 0:
-        raise OSError(f"node код {res.returncode}")
+        raise OSError(f"node exit code {res.returncode}")
     return res.stdout.decode("utf-8")
 
 
 def _get(url, tries=3):
-    """Скачать текст по URL: 3 попытки с паузой; если сеть не отвечает — исключение (вызывающий возьмёт старый кэш)."""
+    """Fetch text from a URL: 3 attempts with a pause; raises if the network fails (the caller falls back to the old cache)."""
     if "stlouisfed.org" in url:
         for fetcher in (_node, _curl):
             try:
                 return fetcher(url)
             except (OSError, subprocess.TimeoutExpired):
                 pass
-        raise OSError("FRED не ответил ни через node, ни через curl")
+        raise OSError("FRED did not respond via node or curl")
     for k in range(tries):
         try:
-            # полный заголовок браузера: FRED «подвешивает» запросы с коротким User-Agent
+            # full browser header: FRED stalls requests with a short User-Agent
             req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"})
             with urllib.request.urlopen(req, timeout=30) as resp:
                 return resp.read().decode("utf-8")
         except OSError:
             if k == tries - 1:
-                return _curl(url)                     # последняя попытка — через curl
+                return _curl(url)                     # last attempt via curl
             time.sleep(2 * (k + 1))
 
 
 def _refresh(path, fetch):
-    """Обновить кэш-файл, если он устарел. Нет сети, но есть старый файл — работаем по нему (с предупреждением)."""
+    """Refresh a cache file if it is stale. No network but an old file exists — use it (with a warning)."""
     if _fresh(path):
         return
     try:
@@ -80,11 +80,11 @@ def _refresh(path, fetch):
     except OSError as e:
         if not path.exists():
             raise
-        print(f"  (нет сети для {path.name}: {e.__class__.__name__} — беру кэш)")
+        print(f"  (no network for {path.name}: {e.__class__.__name__} — using cache)")
 
 
 def yahoo_daily(sym, adj=False):
-    """Дневные закрытия с Yahoo за всю историю. Дата — по Нью-Йорку (сдвиг +6 часов)."""
+    """Full-history daily closes from Yahoo. Dates are New York dates (+6 hour shift)."""
     name = "".join(ch for ch in sym if ch.isupper())
     path = CACHE / f"D_{name}{'_adj' if adj else ''}.json"
     def fetch():
@@ -95,12 +95,12 @@ def yahoo_daily(sym, adj=False):
         time.sleep(0.3)
     _refresh(path, fetch)
     rows = json.loads(path.read_text())
-    s = pd.Series({d: p for d, p in rows}, dtype=float)   # при повторе даты остаётся последняя, как в JS (Map)
+    s = pd.Series({d: p for d, p in rows}, dtype=float)   # on a duplicate date the last value wins
     return s.sort_index()
 
 
 def fred(series_id):
-    """Месячный ряд FRED (без ключа API). Ключ — 'YYYY-MM', значение — ставка в процентах."""
+    """Monthly FRED series (no API key). Key — 'YYYY-MM', value — rate in percent."""
     path = CACHE / f"F_{series_id}.csv"
     _refresh(path, lambda: path.write_text(_get(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}")))
     out = {}
@@ -112,9 +112,9 @@ def fred(series_id):
 
 
 def rate_on(monthly, date):
-    """Ставка, которую реально можно было знать в день `date`: значение за месяц на 2 месяца раньше
-    (статистика публикуется с задержкой). Если его нет — ищем ещё раньше, до 24 месяцев назад.
-    Это защита от «заглядывания в будущее» (lookahead bias)."""
+    """The rate actually known on `date`: the value for the month 2 months earlier
+    (statistics are published with a lag). If missing, look further back, up to 24 months.
+    Protects against lookahead bias."""
     y, m = int(date[:4]), int(date[5:7]) - 2
     for _ in range(24):
         if m < 1:
