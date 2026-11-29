@@ -4,8 +4,8 @@
     resample(D, minutes)  → higher-timeframe candles (5, 15, 60, 240 ...) on the New York clock
 
 Raw files: data-cache/databento/{SYM}_v0_ohlcv1m_*.dbn.zst (download needs DATABENTO_API_KEY, see download()).
-Continuous series are back-adjusted additively at each roll (Panama method): older prices are shifted by the gap between
-the new contract's first bar and the old contract's last bar, so trends and levels do not jump at rolls. `roll` marks
+Continuous series are back-adjusted by ratio at each roll: older prices are multiplied by the new contract's first open over
+the old contract's last close, so trends, levels and percentage moves do not jump at rolls (2017–2026, 39 rolls). `roll` marks
 the first minute of every new contract. Volume is real exchange volume.
 """
 import os
@@ -120,9 +120,9 @@ def load(sym, adjust=True):
     iid = a[:, 6]
     roll = np.concatenate([[False], iid[1:] != iid[:-1]])
     if adjust:
-        gap = np.where(roll, a[:, 1] - np.roll(a[:, 4], 1), 0.0)       # new contract open − old contract close
-        shift = np.cumsum(gap[::-1])[::-1] - gap                        # sum of all later gaps
-        px += shift[:, None]
+        r = np.where(roll, a[:, 1] / np.roll(a[:, 4], 1), 1.0)          # new contract open / old contract close
+        f = np.cumprod(r[::-1])[::-1] / r                               # product of all later ratios
+        px *= f[:, None]
     D = as_D(sym, np.column_stack([a[:, 0], px, a[:, 5]]))
     D["roll"] = roll
     # real minute delta where the trade tape exists (NaN elsewhere): models use it instead of the close-location proxy

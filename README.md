@@ -6,10 +6,10 @@ Rules are fixed before a run; every figure is after costs and on the same data.
 ## Intraday · 2025–2026 · real CME futures
 | # | Model | Market | Trades | Per week | WR | PF | Sharpe | EV before costs | After costs: CME | After costs: CFD |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 25 | [OTE 0.618 impulse + PD-array confluence](models/25-ote-impulse) | NQ, ES · 1m | 119 | 1.2 | 32% | 1.35 | 0.89 | +0.25R | **+0.20R** | +0.13R |
+| 25 | [OTE 0.618 impulse + PD-array confluence](models/25-ote-impulse) | NQ, ES · 1m | 119 | 1.2 | 32% | 1.36 | 0.90 | +0.25R | **+0.21R** | +0.14R |
 
 WR, PF and Sharpe are after CME costs. EV is the mean trade result in R (1R = the trade's risk).
-Sharpe is computed on daily P&L in R, annualised. Model 25 in 2023–2024: −0.06R per trade.
+Sharpe is computed on daily P&L in R, annualised. Model 25 over 2017–2026 on CME: +0.03R per trade (740 trades); the 2025–26 result rests mostly on 2025.
 Models 39 and 41 were profitable on Dukascopy CFD data but not on real CME futures (0.00R / +0.01R) and are now marked failed.
 
 ## Daily portfolios · 2025–2026
@@ -25,7 +25,7 @@ WR and EV are monthly (share of positive months, mean month). Model 01 over 2023
 Every researched model is in [`models/`](models), including the ones without an edge; those are marked **failed** in their README title.
 
 ## Methodology
-- **Data.** NQ / ES 1m — real CME Globex futures from Databento (volume-rolled front month, real exchange volume; 2023–2026); the CME trade tape with the aggressor side for NQ, 2026, 9:30–11:00 NY (real delta and footprint); Dukascopy NAS100 / US500 CFD 1m as a free fallback (1m return correlation with CME 0.94 NQ / 0.97 ES, but synthetic volume). Daily — Yahoo (futures, total-return ETFs); macro — FRED with publication lags; Nasdaq-100 index options (NDX, NDXP) open interest from Databento OPRA for gamma exposure; crypto — Binance data archive.
+- **Data.** NQ / ES 1m — real CME Globex futures from Databento (volume-rolled front month, ratio back-adjusted at rolls, real exchange volume; 2017–2026); the CME trade tape with the aggressor side for NQ, 2026, 9:30–11:00 NY (real delta and footprint); Dukascopy NAS100 / US500 CFD 1m as a free fallback (1m return correlation with CME 0.94 NQ / 0.97 ES, but synthetic volume). Daily — Yahoo (futures, total-return ETFs); macro — FRED with publication lags; Nasdaq-100 index options (NDX, NDXP) open interest from Databento OPRA for gamma exposure; crypto — Binance data archive.
 - **Round-trip costs.** CME futures — 0.4 bp of notional (fees + 1 tick); index CFD — 1.0 bp (spread + slippage). Portfolios: CFD = positions + an annual holding fee (2.5% or measured swaps).
 - **Execution.** Entry at a bar close or by limit; stop and target in the same bar = stop; no lookahead.
 - **Selection.** The tables above list only models with positive expectancy after CME costs. Both tables are rebuilt with one command.
