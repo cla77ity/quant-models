@@ -50,6 +50,9 @@ def trades(sym="NQ"):
     h, l, c, v, mins, atr, t = D["h"], D["l"], D["c"], D["v"], D["min"], D["atr"], D["t"]
     rng = np.where(h > l, h - l, np.nan)
     delta = v * np.nan_to_num(2 * (c - l) / rng - 1)
+
+    if __import__("os").environ.get("QM_DELTA") == "real":      # real CME tape delta only (2026, NY 9:30–11:00); no proxy
+        delta = D.get("delta", np.full(len(c), np.nan))
     rows, prev = [], None
     for i0 in np.flatnonzero(mins == 570):
         end = i0 + 389
@@ -72,7 +75,7 @@ def trades(sym="NQ"):
                         continue
                     used.add(d)
                     R = (c[k] - stop) * d
-                    if R < 2e-4 * c[k] or delta[k] * d <= 0:
+                    if not np.isfinite(delta[k]) or R < 2e-4 * c[k] or delta[k] * d <= 0:
                         continue
                     rows.append(dict(sym=sym, t=int(t[k]), side=d, risk_bp=R / c[k] * 1e4,
                                      r=walk(h, l, c, k, d, stop, c[k] + 2 * R * d, min(i0 + TX - 570, end))))

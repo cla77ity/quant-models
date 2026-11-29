@@ -1,6 +1,6 @@
 # 25 · OTE 0.618 impulse + PD-array confluence
 
-**Markets:** NQ, ES · 1m (Dukascopy NAS100 / US500) · 2023–2026 · NY AM 9:30–11:00
+**Markets:** NQ, ES · 1m CME futures (Databento) · 2023–2026 · NY AM 9:30–11:00
 
 ## Rules (long; short mirrored)
 | | |
@@ -14,24 +14,25 @@
 
 Fills on 1m: stop and target in the same minute = stop; trade management applies from the next minute.
 
-## Result · 2025–2026
+## Result · 2025–2026 · CME futures
 | Costs | Trades | Per week | WR | EV | PF | Sharpe | Max DD |
 |---|---|---|---|---|---|---|---|
-| before costs | 128 | 1.3 | 38% | +0.47R | — | — | — |
-| CME futures (0.4 bp) | 128 | 1.3 | 38% | **+0.42R** | 1.83 | **1.70** | −12.4R |
-| CFD (1.0 bp) | 128 | 1.3 | 37% | +0.35R | 1.62 | 1.41 | −14.4R |
+| before costs | 119 | 1.2 | 32% | +0.25R | — | — | — |
+| CME futures (0.4 bp) | 119 | 1.2 | 32% | **+0.20R** | 1.35 | **0.89** | −13.2R |
+| CFD (1.0 bp) | 119 | 1.2 | 31% | +0.13R | 1.21 | 0.58 | −17.3R |
 
 | Slice (CME) | Trades | WR | EV | PF |
 |---|---|---|---|---|
-| NQ | 59 | 34% | +0.35R | 1.63 |
-| ES | 69 | 42% | +0.49R | 2.03 |
-| ≥ 2 confluences | 23 | 52% | +1.03R | 3.42 |
-| control: fixed 2R target, no management | 128 | 45% | +0.29R | 1.49 |
-| control: no 4H filter | 262 | 35% | +0.18R | 1.33 |
+| NQ | 50 | 32% | +0.25R | 1.42 |
+| ES | 69 | 32% | +0.17R | 1.30 |
+| ≥ 2 confluences | 26 | 38% | +0.54R | 1.88 |
+| control: fixed 2R target, no management | 119 | 35% | +0.01R | 1.02 |
 
-2023–2024 is weaker: −0.10R per trade (CME); the full 2023–2026 period is +0.14R, Sharpe 0.66, 281 trades.
+2023–2024 on CME: −0.06R per trade. On Dukascopy CFD data (proxy used before) 2025–2026 was +0.42R — the edge is about half as large on real futures.
+t ≈ 1.2: a candidate edge, not a proven one.
 
 ## Run
 ```
-python models/25-ote-impulse/model.py
+python models/25-ote-impulse/model.py              # CME futures if data-cache/databento exists (QM_DATA=cme)
+QM_DATA=duka python models/25-ote-impulse/model.py # free Dukascopy CFD data
 ```

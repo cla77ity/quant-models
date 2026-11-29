@@ -1,16 +1,20 @@
 """
 Summary of all published models in one format: python summary.py [--from 2025-01-01]
 
-Intraday models: WR, EV (R per trade), PF and Sharpe of daily P&L in R; costs CME 0.4 bp and CFD 1.0 bp round trip.
+Intraday models run on real CME futures (Databento 1m, qm.cme) when that data is present, otherwise on Dukascopy
+(set QM_DATA=duka to force it). WR, EV (R per trade), PF and Sharpe of daily P&L in R; costs CME 0.4 bp and CFD 1.0 bp round trip.
 Daily portfolios: Sharpe, CAGR, drawdown, share of positive months and mean month; futures vs CFD
 (CFD = the same positions + an annual broker holding fee).
 """
 import argparse
 import importlib.util
+import os
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+if (ROOT / "data-cache" / "databento").exists():
+    os.environ.setdefault("QM_DATA", "cme")
 sys.path.insert(0, str(ROOT))
 import pandas as pd  # noqa: E402
 
@@ -25,12 +29,10 @@ def load(rel):
 
 
 def intraday(start):
-    m25, m39, m41 = load("models/25-ote-impulse/model.py"), load("models/39-va-acceptance/model.py"), load("models/41-vwap-trend-pullback/model.py")
+    m25 = load("models/25-ote-impulse/model.py")
     T25 = m25.trades()
-    rows = [("25", "OTE 0.618 impulse + PD-array confluence", "NQ, ES · 1m", T25[T25.trend4h]),
-            ("39", "Value area acceptance", "NQ · 1m", m39.trades("NQ")),
-            ("41", "VWAP trend pullback", "NQ, ES · 1m", pd.concat([m41.trades(s) for s in ("NQ", "ES")]))]
-    print(f"\nIntraday, from {start}:")
+    rows = [("25", "OTE 0.618 impulse + PD-array confluence", "NQ, ES · 1m", T25[T25.trend4h])]
+    print(f"\nIntraday ({os.environ.get('QM_DATA', 'duka')} data), from {start}:")
     print("| # | Model | Market | Trades | Per week | WR | PF | Sharpe | EV before costs | EV after: CME | EV after: CFD |")
     print("|---|---|---|---|---|---|---|---|---|---|---|")
     for k, name, mk, T in rows:

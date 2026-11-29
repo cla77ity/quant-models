@@ -112,6 +112,14 @@ def as_D(sym, a):
     return dict(sym=sym, t=a[:, 0].astype(np.int64), o=a[:, 1], h=a[:, 2], l=a[:, 3], c=a[:, 4], v=a[:, 5], date=d, min=m, atr=atr)
 
 
-def load(sym, start="2023-01-01", source="duka"):
-    """sym = 'NQ' or 'ES'. source='duka' — Dukascopy CFD (years of history), 'yahoo' — futures for ~30 days."""
+SOURCE = __import__("os").environ.get("QM_DATA", "duka")       # QM_DATA=cme — run any model on CME futures (Databento)
+
+
+def load(sym, start="2023-01-01", source=None):
+    """sym = 'NQ' or 'ES'. source: 'duka' — Dukascopy CFD (default), 'cme' — CME futures from Databento (qm.cme),
+    'yahoo' — futures for ~30 days. Default comes from the QM_DATA environment variable."""
+    source = "cme" if SOURCE == "cme" else (source or SOURCE)
+    if source == "cme":
+        from . import cme
+        return cme.load(sym)
     return as_D(sym, dukascopy(sym, start) if source == "duka" else yahoo_1m(sym))

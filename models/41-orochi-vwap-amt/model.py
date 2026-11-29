@@ -61,6 +61,9 @@ def run(sym):
     h, l, c, v, mins, atr, t = D["h"], D["l"], D["c"], D["v"], D["min"], D["atr"], D["t"]
     rng = np.where(h > l, h - l, np.nan)
     dprox = v * np.nan_to_num(2 * (c - l) / rng - 1)
+
+    if __import__("os").environ.get("QM_DELTA") == "real":      # real CME tape delta only (2026, NY 9:30–11:00); no proxy
+        dprox = D.get("delta", np.full(len(c), np.nan))
     rows, hist = [], []                      # hist: (tp, vv) of the prior consecutive sessions
     for i0 in np.flatnonzero(mins == 570):
         end = i0 + 389
@@ -94,7 +97,7 @@ def run(sym):
                     if busy.get(name, -1) >= k:
                         return
                     e = c[k]; R = (e - stop) * d
-                    if R < minR or (exits[0][0] - e) * d <= 0:
+                    if not np.isfinite(dprox[k]) or R < minR or (exits[0][0] - e) * d <= 0:
                         return
                     r, kx = simx(h, l, c, k, d, e, stop, exits, endx)
                     busy[name] = kx
@@ -129,7 +132,7 @@ def st(q):
 
 
 if __name__ == "__main__":
-    p = ROOT / "data-cache" / "m41_trades.pkl"
+    p = ROOT / "data-cache" / ("m41_trades" + ("_" + duka.SOURCE if duka.SOURCE != "duka" else "") + ("_realdelta" if __import__("os").environ.get("QM_DELTA") == "real" else "") + ".pkl")
     T = pd.read_pickle(p) if p.exists() else pd.concat([run(s) for s in ("NQ", "ES")])
     T.to_pickle(p)
     SP = pd.Timestamp("2025-01-01", tz="UTC").value // 10**6

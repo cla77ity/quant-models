@@ -106,7 +106,7 @@ def exit_path_fixed(H, L, C, f, end, e, stop, T=2.0):
 
 
 def trades():
-    p = ROOT / "data-cache" / "m25_public.pkl"
+    p = ROOT / "data-cache" / ("m25_public.pkl" if duka.SOURCE == "duka" else f"m25_public_{duka.SOURCE}.pkl")
     if p.exists():
         return pd.read_pickle(p)
     rows = []

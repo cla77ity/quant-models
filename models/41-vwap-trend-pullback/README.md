@@ -1,4 +1,4 @@
-# 41 · VWAP trend pullback
+# 41 · VWAP trend pullback — failed
 
 **Markets:** NQ, ES · 1m (Dukascopy NAS100 / US500) · 2023–2026 · entries 9:45–13:00 NY
 
@@ -12,7 +12,7 @@
 | Stop | signal-minute low − 0.1·ATR(1m), at least 0.02% of price |
 | Exit | target +2σ, but no closer than 1.5R; time exit at 15:00; one open trade at a time |
 
-## Result · 2025–2026
+## Result · 2025–2026 · Dukascopy CFD data (original test)
 | Costs | Trades | Per week | WR | EV | PF | Sharpe | Max DD |
 |---|---|---|---|---|---|---|---|
 | before costs | 560 | 5.7 | 34% | +0.16R | — | — | — |
@@ -21,6 +21,11 @@
 
 NQ +0.09R, ES +0.07R (CME). 2023–2024: +0.12R on CME, −0.02R on CFD.
 The median stop is ~11 NQ points, so the model only works at exchange-level costs.
+
+
+## Re-run on CME futures (Databento), 2025–2026
+CME costs: **+0.01R** per trade, PF 1.02, 633 trades (NQ +0.10R, ES −0.08R); CFD costs −0.12R.
+VWAP and the 4-day profile use volume; on real exchange volume the edge disappears.
 
 ## Run
 ```

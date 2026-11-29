@@ -17,7 +17,12 @@ from .ict import atr14
 
 
 def load(sym):
-    """1m bars of the SYMUSDT perp (QQQ/SPY = NQ/ES proxy) + NY time + 1m ATR14."""
+    """1m bars of the SYMUSDT perp (QQQ/SPY = NQ/ES proxy) + NY time + 1m ATR14.
+    With QM_DATA=cme the proxy is replaced by real CME futures (QQQ → NQ, SPY → ES)."""
+    import os
+    if os.environ.get("QM_DATA") == "cme":
+        from . import cme
+        D = cme.load({"QQQ": "NQ", "SPY": "ES"}.get(sym, sym)); D["sym"] = sym; return D
     k = klines(sym, "1m")
     d, m, w = ny(k["t"])
     atr = np.array([np.nan if x is None else x for x in atr14(k["h"], k["l"], k["c"])])
